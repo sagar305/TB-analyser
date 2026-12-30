@@ -65,7 +65,7 @@ Reproduced the all-N/A display by selecting variance for the restaurant's single
 
 ## US trial balances — 30 December 2026
 
-70 automated tests passed.
+71 automated tests passed.
 
 - About 280 account names (US, UK and Indian) are checked against the group a preparer would choose, with the balance on its usual side. Manual mapping and automatic import give the same answer, because both now use `frontend/accounts.js`.
 - Trial balances laid out like QuickBooks Online (XLSX and CSV), QuickBooks Desktop and Xero import without manual mapping: company name, closing date, 24 of 24 accounts grouped, footer and total row left out, statements ready and reconciled.

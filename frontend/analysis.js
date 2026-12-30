@@ -7,9 +7,12 @@ export function analysisView(periods, requested='values') {
     (canCompare||!['variance','percent'].includes(requested))?requested:'values';
   return {mode,canCompare,needsReview:periods.filter(p=>!financials(p).ready).map(p=>p.label)};
 }
-export function variance(value, prior) {
+// Lines the income statement takes away. Their values are negative by layout,
+// so the percentage is measured against the size of the prior cost.
+const deductions=['Cost of sales','Operating expenses','Depreciation & amortization','Interest expense','Income tax expense'];
+export function variance(value, prior, deduction=false) {
   if(value === null || prior === null) return {change:null,percent:null};
-  return {change:value-prior,percent:prior>0?(value-prior)/prior*100:null};
+  return {change:value-prior,percent:(deduction?-prior:prior)>0?(value-prior)/Math.abs(prior)*100:null};
 }
 export function statementAnalysis(periods, key) {
   if(!periods.length) return [];
@@ -20,7 +23,7 @@ export function statementAnalysis(periods, key) {
       const f=financials(periods[i]),base=key==='pl'?f.revenue:f.assets;
       return v!==null&&base>0?v/base*100:null;
     });
-    return {label,values,commonSize,changes:values.map((v,i)=>i?variance(v,values[i-1]):{change:null,percent:null})};
+    return {label,values,commonSize,changes:values.map((v,i)=>i?variance(v,values[i-1],key==='pl'&&deductions.includes(label)):{change:null,percent:null})};
   });
 }
 export function waterfall(current, prior) {

@@ -23,6 +23,7 @@ test('all comparative statement values, percentages and variances share reconcil
   assert.deepEqual(variance(100,0),{change:100,percent:null});
   assert.deepEqual(variance(100,-50),{change:150,percent:null});
   assert.deepEqual(variance(null,50),{change:null,percent:null});
+  assert.deepEqual(variance(-110,-100,true),{change:-10,percent:-10});assert.equal(variance(-90,-100,true).percent,10);assert.equal(variance(-50,0,true).percent,null);assert.equal(variance(-50,-100).percent,null);
 });
 test('EBITDA bridge reconciles exactly including losses and cost decreases',()=>{
   const p=structuredClone(ps[2]);p.rows.find(r=>r.group==='Operating expenses').debit+=100000000;
@@ -108,4 +109,10 @@ test('single-period analysis resets stale comparison views and retains actual am
  assert.equal(statementAnalysis([ps[0]],'pl')[0].values[0],financials(ps[0]).revenue);
  const p=structuredClone(ps[0]);p.rows[0].group='Unmapped';
  assert.deepEqual(analysisView([p]).needsReview,[p.label]);
+});
+test('flux analysis gives a percentage for every cost line, and none after a prior loss',()=>{
+ const ps=samplePeriods(),byLabel=Object.fromEntries(statementAnalysis(ps,'pl').map(r=>[r.label,r.changes[2]]));
+ for(const label of ['Cost of sales','Operating expenses','Depreciation & amortization','Interest expense','Income tax expense']){assert.ok(byLabel[label].change<0,label);assert.ok(byLabel[label].percent<0,label);assert.ok(Math.abs(byLabel[label].percent+byLabel.Revenue.percent)<0.1,label);}
+ const loss=structuredClone(ps);loss[1].rows.find(r=>r.group==='Cost of sales').debit*=4;
+ assert.equal(statementAnalysis(loss,'pl').find(r=>r.label==='Net income').changes[2].percent,null);
 });

@@ -23,7 +23,7 @@ export function reportSections(data) {
       if(id!=='cf'){
         const analysis=statementAnalysis(ps,id);
         add(`${title} common size`,['Account',...ps.map(p=>p.label+' %')],analysis.map(r=>[r.label,...r.commonSize.map(numeric)]),id==='pl'?'Percentage of revenue. Expense deductions retain negative signs.':'Percentage of total assets.');
-        add(`${title} variance`,['Account',...ps.slice(1).flatMap(p=>[p.label+' change',p.label+' %'])],analysis.map(r=>[r.label,...r.changes.slice(1).flatMap(v=>[units(v.change),numeric(v.percent)])]),'Each period versus its predecessor. Percentage changes require a positive prior value; negative/zero baselines are not meaningful. Different durations are not like-for-like.');
+        add(`${title} variance`,['Account',...ps.slice(1).flatMap(p=>[p.label+' change',p.label+' %'])],analysis.map(r=>[r.label,...r.changes.slice(1).flatMap(v=>[units(v.change),numeric(v.percent)])]),'Each period versus its predecessor. A cost is shown as a deduction, so a negative change means the cost went up. Percentages need a prior amount: a zero or a prior loss shows as not available. Different durations are not like-for-like.');
       }
     }
     add('Ratios',['Ratio',...ps.map(p=>p.label),'Unit','Interpretation'],ratioDefinitions.map(([id,label,unit])=>[label,...ps.map((p,i)=>numeric(ratios(p,ps[i-1])[id])),unit,ratioReasoning[id]]),'Closing balance day ratios are proxies; ROA requires a contiguous opening period. Unavailable values reflect missing inputs or non-positive denominators.');
@@ -96,7 +96,7 @@ export async function pdfPack(PDFLib,data) {
   const font=await doc.embedFont(StandardFonts.Helvetica),bold=await doc.embedFont(StandardFonts.HelveticaBold);
   const green=rgb(.15,.19,.42),ink=rgb(.05,.07,.14),pale=rgb(.93,.92,.89);
   let page,y,pageNo=0;
-  const clean=s=>String(s??'').replace(/[–—−]/g,'-').replace(/→/g,' to ').replace(/₹/g,'INR ').replace(/×/g,'x').replace(/[^\x20-\x7e\n\u00a0-\u00ff]/gu,ch=>'[U+'+ch.codePointAt(0).toString(16).toUpperCase()+']');
+  const clean=s=>String(s??'').replace(/[–—−]/g,'-').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/→/g,' to ').replace(/₹/g,'INR ').replace(/×/g,'x').replace(/[^\x20-\x7e\n\u00a0-\u00ff]/gu,ch=>'[U+'+ch.codePointAt(0).toString(16).toUpperCase()+']');
   const wrap=(value,width,size=9)=>{
     const words=clean(typeof value==='number'?value.toLocaleString('en-US',{maximumFractionDigits:2}):value).split(/\s+/),lines=[];let line='';
     for(const word of words) {
