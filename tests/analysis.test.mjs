@@ -23,6 +23,7 @@ test('all comparative statement values, percentages and variances share reconcil
   assert.deepEqual(variance(100,0),{change:100,percent:null});
   assert.deepEqual(variance(100,-50),{change:150,percent:null});
   assert.deepEqual(variance(null,50),{change:null,percent:null});
+  assert.deepEqual(variance(-110,-100,true),{change:-10,percent:-10});assert.equal(variance(-90,-100,true).percent,10);assert.equal(variance(-50,0,true).percent,null);assert.equal(variance(-50,-100).percent,null);
 });
 test('EBITDA bridge reconciles exactly including losses and cost decreases',()=>{
   const p=structuredClone(ps[2]);p.rows.find(r=>r.group==='Operating expenses').debit+=100000000;
@@ -41,7 +42,7 @@ test('working capital equals balance-sheet amounts; unreviewed values stay missi
 test('cash-flow and TB mismatches trigger evidence, not fabricated reconciliation',()=>{
   const p=structuredClone(ps[0]);p.cashFlow.closing+=100;
   const issues=checks([p]);
-  assert.ok(issues.some(x=>x.subject==='Cash-flow reconciliation'&&x.severity==='Error'));
+  assert.ok(issues.some(x=>x.subject==='Cash flow reconciliation'&&x.severity==='Error'));
   assert.ok(issues.some(x=>x.subject==='Cash flow to TB cash'&&x.severity==='Review'));
   p.rows[0].debit+=1;
   assert.equal(statements(p).bs.at(-1)[1],1);
@@ -61,22 +62,22 @@ test('losses do not mislabel supplied cash evidence as missing',()=>{
   assert.ok(!items.some(x=>x.title==='Operating cash evidence unavailable'));
 });
 test('ratios use the same closing equity as the reconciled balance sheet',()=>{
-  const equity=statements(ps[0]).bs.find(r=>r[0]==='Total equity including unclosed P&L')[1];
+  const equity=statements(ps[0]).bs.find(r=>r[0]==='Total equity including net income')[1];
   assert.equal(equity,130000000);
   assert.equal(ratios(ps[0]).debt,60000000/equity);
   assert.equal(ratios(ps[0]).roe,20000000/equity*100);
 });
 test('export models include all modules, missing cash and account-level audit trail',()=>{
   const sections=reportSections(data);
-  for(const title of ['Management insights','Management questions','Profit and Loss','Balance Sheet','Cash Flow Statement','Ratios','Working capital','EBITDA waterfall','Evidence checks','TB FY 2025–26'])
+  for(const title of ['Management insights','Management questions','Income Statement','Balance Sheet','Cash Flow Statement','Ratios','Working capital','EBITDA waterfall','Evidence checks','TB FY 2025'])
     assert.ok(sections.some(x=>x.title===title),title);
   const book=excelPack(context.XLSX,data);
   const bytes=context.XLSX.write(book,{type:'buffer',bookType:'xlsx'});
   const roundtrip=context.XLSX.read(bytes,{type:'buffer'});
   assert.equal(roundtrip.SheetNames.length,sections.length+1);
-  const pl=roundtrip.SheetNames.find(n=>n.endsWith('Profit and Loss'));
+  const pl=roundtrip.SheetNames.find(n=>n.endsWith('Income Statement'));
   const rows=context.XLSX.utils.sheet_to_json(roundtrip.Sheets[pl],{header:1});
-  assert.equal(rows.find(r=>r[0]==='Profit after tax')[3],260000);
+  assert.equal(rows.find(r=>r[0]==='Net income')[3],260000);
   assert.equal(rows.find(r=>r[0]==='Revenue')[3],2340000);
 });
 test('PDF export is readable and contains a complete paginated pack',async()=>{
@@ -90,8 +91,8 @@ test('formatted Excel preserves numeric values, wraps evidence and freezes heade
   const bytes=await excelBytes(context.XLSX,zipModule.exports,data);
   const zip=await zipModule.exports.loadAsync(bytes),xml=await zip.file('xl/worksheets/sheet1.xml').async('string');
   assert.match(xml,/state="frozen"/);assert.match(await zip.file('xl/styles.xml').async('string'),/FF26306B/);
-  const book=context.XLSX.read(bytes,{type:'array'}),pl=book.SheetNames.find(n=>n.endsWith('Profit and Loss'));
-  assert.equal(context.XLSX.utils.sheet_to_json(book.Sheets[pl],{header:1}).find(r=>r[0]==='Profit after tax')[3],260000);
+  const book=context.XLSX.read(bytes,{type:'array'}),pl=book.SheetNames.find(n=>n.endsWith('Income Statement'));
+  assert.equal(context.XLSX.utils.sheet_to_json(book.Sheets[pl],{header:1}).find(r=>r[0]==='Net income')[3],260000);
 });
 test('undated basic TB opens manual mapping, missing credit fails, supplied groups survive import',()=>{
   assert.equal(parseWorkbook([{name:'Ledger',grid:[['Account name','Debit','Credit'],['Cash',10,0]]}]),null);
@@ -108,4 +109,10 @@ test('single-period analysis resets stale comparison views and retains actual am
  assert.equal(statementAnalysis([ps[0]],'pl')[0].values[0],financials(ps[0]).revenue);
  const p=structuredClone(ps[0]);p.rows[0].group='Unmapped';
  assert.deepEqual(analysisView([p]).needsReview,[p.label]);
+});
+test('flux analysis gives a percentage for every cost line, and none after a prior loss',()=>{
+ const ps=samplePeriods(),byLabel=Object.fromEntries(statementAnalysis(ps,'pl').map(r=>[r.label,r.changes[2]]));
+ for(const label of ['Cost of sales','Operating expenses','Depreciation & amortization','Interest expense','Income tax expense']){assert.ok(byLabel[label].change<0,label);assert.ok(byLabel[label].percent<0,label);assert.ok(Math.abs(byLabel[label].percent+byLabel.Revenue.percent)<0.1,label);}
+ const loss=structuredClone(ps);loss[1].rows.find(r=>r.group==='Cost of sales').debit*=4;
+ assert.equal(statementAnalysis(loss,'pl').find(r=>r.label==='Net income').changes[2].percent,null);
 });

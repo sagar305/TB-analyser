@@ -39,7 +39,7 @@ test('generic debit-credit layouts work with reordered columns, currency suffixe
 test('unknown accounts are retained for review and closing dates do not override other years',()=>{
  const p=parseWorkbook([{name:'2025',grid:[['Account','Debit','Credit','GL code'],['Unfamiliar account',10,0,'X'],['Capital',0,10,'Y'],['TOTAL',10,10,''],['TB difference',0,0,'Z']]}]).periods[0];
  assert.equal(p.rows.length,3);assert.equal(p.rows[0].debit,1000);assert.equal(p.rows[0].group,'Unmapped');assert.equal(financials(p).ready,false);
- const r=parseWorkbook([{name:'TB',grid:[['December 31, 2025'],['Account name','2024 closing signed','2025 closing signed'],['Cash',1,2],['Capital',-1,-2]]}]);assert.deepEqual(r.periods.map(p=>p.end),['2024-03-31','2025-03-31']);
+ const r=parseWorkbook([{name:'TB',grid:[['December 31, 2025'],['Account name','2024 closing signed','2025 closing signed'],['Cash',1,2],['Capital',-1,-2]]}],{startMonth:4});assert.deepEqual(r.periods.map(p=>p.end),['2024-03-31','2025-03-31']);
 });
 
 test('account descriptions take priority over ledger identifier columns',()=>{

@@ -62,3 +62,14 @@ A generated 23-page single-company sample PDF was reopened successfully. Rendere
 
 ### 25 October 2026 — single-period analysis view
 Reproduced the all-N/A display by selecting variance for the restaurant's single period. Single-period views now fall back to amounts and disable variance selectors, explain the missing prior period, and provide classification review guidance. Browser checks using Restaurant_2025_Simple_TB.xlsx: revenue USD 750,000; EBITDA USD 106,500; PAT USD 79,500; common-size EBITDA 14.2%. All 46 automated tests pass, including stale comparison selection after reducing period count. No API calls added; frontend/backend separation retained.
+
+## US trial balances — 30 December 2026
+
+71 automated tests passed.
+
+- About 280 account names (US, UK and Indian) are checked against the group a preparer would choose, with the balance on its usual side. Manual mapping and automatic import give the same answer, because both now use `frontend/accounts.js`.
+- Trial balances laid out like QuickBooks Online (XLSX and CSV), QuickBooks Desktop and Xero import without manual mapping: company name, closing date, 24 of 24 accounts grouped, footer and total row left out, statements ready and reconciled.
+- Amounts stored as formulas without a saved value are worked out when they contain only numbers. Any other one stops the import with its row number, instead of being read as zero.
+- Browser: three QuickBooks-style files dropped together became one client with three periods. Every tab was opened, both packs were exported and searched for the old wording, an undated file opened manual mapping with its header row and columns already chosen, and the template imported again. At 390 px no tab scrolls sideways.
+
+**Not tested with real exports.** The QuickBooks and Xero files were built by hand from the known report layouts. Repeat this check with a real export from QuickBooks Online, QuickBooks Desktop and Xero.
