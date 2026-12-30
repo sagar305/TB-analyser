@@ -15,4 +15,4 @@ http.createServer(async(req,res)=>{
   res.writeHead(200,{'Content-Type':types[path.extname(file)]||'application/octet-stream','Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'});
   res.end(req.method==='HEAD'?undefined:data);
  }catch{res.writeHead(404);res.end('Not found');}
-}).listen(Number(process.env.PORT)||4173,'127.0.0.1',()=>console.log('Setu TB Analyser: http://127.0.0.1:4173'));
+}).listen(Number(process.env.PORT)||4173,'127.0.0.1',()=>console.log('Setu TB Analyzer: http://127.0.0.1:4173'));

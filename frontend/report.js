@@ -12,22 +12,22 @@ export function reportSections(data) {
     const add=(title,headers,rows,note='')=>sections.push({client:client.name,currency:client.currency||'Unspecified',key,title,headers,rows,note,status:ps.some(p=>p.sample)?'ILLUSTRATIVE':ps.some(p=>!p.confirmed)?'DRAFT':'REVIEWED MAPPINGS'});
     const note=`${ps.some(p=>p.sample)?'ILLUSTRATIVE SAMPLE. ':''}${ps.some(p=>!p.confirmed)?'DRAFT: classifications require review. ':''}Amounts in ${client.currency||'unspecified currency'}; no currency conversion.`;
     add('Review summary',['Period','Start','End','Source','TB difference','Mapping'],ps.map(p=>[p.label,p.start,p.end,`${p.source} / ${p.sheet}`,units(financials(p).base.difference),p.confirmed?'Reviewed':'Draft']),note);
-    add('Financial dashboard',['KPI',...ps.map(p=>p.label)],[['revenue','Revenue'],['ebitda','EBITDA'],['profit','Profit after tax'],['assets','Total assets']].map(([id,label])=>[label,...ps.map(p=>financials(p).ready?units(financials(p)[id]):'Not available')]),note);
+    add('Financial dashboard',['KPI',...ps.map(p=>p.label)],[['revenue','Revenue'],['ebitda','EBITDA'],['profit','Net income'],['assets','Total assets']].map(([id,label])=>[label,...ps.map(p=>financials(p).ready?units(financials(p)[id]):'Not available')]),note);
     sections.at(-1).chart=ps.filter(p=>financials(p).ready).map(p=>({label:p.label,value:financials(p).revenue/100,start:0,end:financials(p).revenue/100}));
     const findings=management(ps);
     add('Management insights',['Type','Finding','Evidence'],findings.map(f=>[f.severity,f.title,f.evidence]),'Rule-based screening. Movements are observations, not established causes. 5% prior revenue materiality; 1 percentage-point margin and 5-day efficiency triggers.');
     add('Management questions',['Finding','Question'],findings.map(f=>[f.title,f.question]));
-    for(const [id,title] of [['pl','Profit and Loss'],['bs','Balance Sheet'],['cf','Cash Flow Statement']]){
+    for(const [id,title] of [['pl','Income Statement'],['bs','Balance Sheet'],['cf','Cash Flow Statement']]){
       const ss=ps.map(statements);
-      add(title,['Particulars',...ps.map(p=>p.label)],ss[0][id].map(([label],i)=>[label,...ss.map(s=>units(s[id][i][1]))]),id==='cf'?'Cash flow requires supporting evidence; missing values are not estimated. Sources: '+ps.map(p=>`${p.label}: ${p.cfoSource||'Not supplied'}`).join('; '):note);
+      add(title,['Account',...ps.map(p=>p.label)],ss[0][id].map(([label],i)=>[label,...ss.map(s=>units(s[id][i][1]))]),id==='cf'?'Cash flow requires supporting evidence; missing values are not estimated. Sources: '+ps.map(p=>`${p.label}: ${p.cfoSource||'Not supplied'}`).join('; '):note);
       if(id!=='cf'){
         const analysis=statementAnalysis(ps,id);
-        add(`${title} common size`,['Particulars',...ps.map(p=>p.label+' %')],analysis.map(r=>[r.label,...r.commonSize.map(numeric)]),id==='pl'?'Percentage of revenue. Expense deductions retain negative signs.':'Percentage of total assets.');
-        add(`${title} variance`,['Particulars',...ps.slice(1).flatMap(p=>[p.label+' change',p.label+' %'])],analysis.map(r=>[r.label,...r.changes.slice(1).flatMap(v=>[units(v.change),numeric(v.percent)])]),'Each period versus its predecessor. Percentage changes require a positive prior value; negative/zero baselines are not meaningful. Different durations are not like-for-like.');
+        add(`${title} common size`,['Account',...ps.map(p=>p.label+' %')],analysis.map(r=>[r.label,...r.commonSize.map(numeric)]),id==='pl'?'Percentage of revenue. Expense deductions retain negative signs.':'Percentage of total assets.');
+        add(`${title} variance`,['Account',...ps.slice(1).flatMap(p=>[p.label+' change',p.label+' %'])],analysis.map(r=>[r.label,...r.changes.slice(1).flatMap(v=>[units(v.change),numeric(v.percent)])]),'Each period versus its predecessor. Percentage changes require a positive prior value; negative/zero baselines are not meaningful. Different durations are not like-for-like.');
       }
     }
     add('Ratios',['Ratio',...ps.map(p=>p.label),'Unit','Interpretation'],ratioDefinitions.map(([id,label,unit])=>[label,...ps.map((p,i)=>numeric(ratios(p,ps[i-1])[id])),unit,ratioReasoning[id]]),'Closing balance day ratios are proxies; ROA requires a contiguous opening period. Unavailable values reflect missing inputs or non-positive denominators.');
-    add('Working capital',['Metric',...ps.map(p=>p.label)],workingCapitalDefinitions.map(([id,label])=>[label,...ps.map(p=>units(workingCapital(p)[id]))]),'Balance movements are not a cash-flow statement. Ageing, credit terms and stock obsolescence require supporting schedules.');
+    add('Working capital',['Metric',...ps.map(p=>p.label)],workingCapitalDefinitions.map(([id,label])=>[label,...ps.map(p=>units(workingCapital(p)[id]))]),'Balance movements are not a cash-flow statement. Aging, credit terms and inventory obsolescence require supporting schedules.');
     add('EBITDA waterfall',['Step','EBITDA contribution','Running EBITDA'],waterfall(ps.at(-1),ps.at(-2)).map(x=>[x.label,units(x.value),units(x.end)]),'Prior EBITDA plus revenue, other income and cost contributions reconciles to latest EBITDA.');
     sections.at(-1).chart=waterfall(ps.at(-1),ps.at(-2)).map(x=>({...x,value:x.value/100,start:x.start/100,end:x.end/100}));
     add('Account movements',['Account','Prior net debit','Latest net debit','Change'],accountMovements(ps.at(-1),ps.at(-2)).map(x=>[x.name,units(x.prior),units(x.current),units(x.change)]),'Matched by trimmed account names; duplicate names aggregate. Renamed accounts appear separately.');
@@ -150,6 +150,6 @@ export async function pdfPack(PDFLib,data) {
     for(const row of s.rows.length?s.rows:[['No comparison available',...s.headers.slice(1).map(()=>'')]])drawRow(row);
   }
   if(!pageNo)throw Error('Import a trial balance before exporting.');
-  doc.setTitle('SETU Financial Review');doc.setAuthor('SETU Offline TB Analyzer');
+  doc.setTitle('SETU Financial Review');doc.setAuthor('Setu TB Analyzer');
   return doc.save();
 }

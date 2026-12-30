@@ -1,4 +1,5 @@
-// Integer paise arithmetic; this module has no network or storage access.
+// Integer cents arithmetic; this module has no network or storage access.
+import {groups,suggest,sideOf,isContra,isReportFooter,isTotalRow} from './accounts.js';
 export const categories=['Assets','Liabilities','Equity','Income','Expenses','Unclassified'];
 export function amount(value){
  if(value===null||value===undefined||String(value).trim()===''||String(value).trim()==='-')return 0;
@@ -8,27 +9,24 @@ export function amount(value){
  if(!/^[+-]?\d+(\.\d{1,2})?$/.test(s))throw Error('Invalid amount: '+value);
  const n=Math.round(Number(s)*100);if(!Number.isSafeInteger(n))throw Error('Amount is outside the supported range');return n;
 }
-export function classify(name){
- const s=name.toLowerCase();
- if(/depreciation|expense|purchase|salary|salaries|rent|wages|cost|freight|insurance|advertis|electric|discount allowed/.test(s))return 'Expenses';
- if(/sales|revenue|income|interest received|discount received/.test(s))return 'Income';
- if(/capital|reserve|retained|equity|drawings/.test(s))return 'Equity';
- if(/payable|creditor|loan|overdraft|liabilit|provision/.test(s))return 'Liabilities';
- if(/cash|bank|receivable|debtor|inventory|stock|asset|equipment|furniture|building|land|deposit|prepaid|investment/.test(s))return 'Assets';
- return 'Unclassified';
+/** The category for an account name. `row` supplies the balance side, if known. */
+export function classify(name,row={}){
+ if(/purchase|opening stock/i.test(name))return 'Expenses'; // The ratio group stays open until stock is adjusted.
+ return groups[suggest(name,{side:sideOf(row)})];
 }
 export function mapRows(grid,mapping){
  const rows=[],errors=[];
  for(let i=mapping.header+1;i<grid.length;i++){
   const cells=grid[i];if(!cells.some(v=>String(v??'').trim()))continue;
   const name=String(cells[mapping.name]??'').trim();
-  if(/^(grand\s+)?total(s)?\s*:?$/i.test(name))continue;
+  if(isTotalRow(cells,mapping.name))continue;
+  if(isReportFooter(name)&&![mapping.debit,mapping.credit].some(c=>String(cells[c]??'').trim()))continue;
   try{
    if(!name)throw Error('Account name is missing');
    let debit=amount(cells[mapping.debit]),credit=amount(cells[mapping.credit]);
    if(debit<0||credit<0)throw Error('Debit and credit columns must contain non-negative amounts');
    const supplied=String(cells[mapping.category]??'').trim();
-   const category=categories.find(c=>c.toLowerCase()===supplied.toLowerCase())||classify(name);
+   const category=categories.find(c=>c.toLowerCase()===supplied.toLowerCase())||classify(name,{debit,credit});
    rows.push({name,debit,credit,category,sourceRow:i+1});
   }catch(e){errors.push({row:i+1,message:e.message});}
  }
@@ -44,7 +42,8 @@ export function analyse(rows){
   if(seen.has(r.name.toLowerCase()))issues.push({name:r.name,message:'Duplicate account name; verify this is intentional.'});seen.add(r.name.toLowerCase());
   if(r.debit&&r.credit)issues.push({name:r.name,message:'Both debit and credit contain a balance.'});
   if(r.category==='Unclassified')issues.push({name:r.name,message:'Account classification needs review.'});
-  if((['Assets','Expenses'].includes(r.category)&&r.credit>r.debit)||(['Liabilities','Equity','Income'].includes(r.category)&&r.debit>r.credit))issues.push({name:r.name,message:'Balance is on the unusual side for this category; review contra accounts.'});
+  const debitSide=['Assets','Expenses'].includes(r.category)!==isContra(r);
+  if(r.category!=='Unclassified'&&r.debit!==r.credit&&(r.debit>r.credit)!==debitSide)issues.push({name:r.name,message:'Balance is on the unusual side for this category; review contra accounts.'});
  }
  return {debit,credit,difference:debit-credit,balanced:debit===credit,totals,issues,profit:(-totals.Income-totals.Expenses)||0};
 }

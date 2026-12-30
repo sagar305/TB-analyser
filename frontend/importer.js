@@ -1,5 +1,5 @@
 import {mapRows} from './engine.js';
-import {groups,suggestGroup} from './comparison.js';
+import {groups,groupNamed,suggest,sideOf,statementKind} from './accounts.js';
 
 export function detectLayout(grid){
  for(let header=0;header<Math.min(25,grid.length);header++){
@@ -15,44 +15,26 @@ export function detectLayout(grid){
  return null;
 }
 export function suggestFromStatement(row,statement){
- const n=row.name.toLowerCase();const bs=/balance\s*sheet|^bs$/i.test(statement),pl=/p\s*&\s*l|profit|income statement/i.test(statement);
- if(bs){
-  if(/accumulated depreciation|equipment|building|furniture|fixed asset/.test(n))return 'Non-current assets';
-  if(/allowance.*(doubtful|claim)|receivable|debtor/.test(n))return 'Receivables';
-  if(/prepaid|prepayment/.test(n))return 'Prepayments';
-  if(/common stock|share capital|retained|equity|reserve/.test(n))return 'Equity';
-  if(/inventory|consumables/.test(n))return 'Inventory';
-  if(/accrued|payroll liabilit|deferred.*revenue/.test(n))return 'Other current liabilities';
-  if(/payable|creditor/.test(n))return 'Trade payables';
-  if(/term loan/.test(n))return 'Long-term debt';
-  if(/cash|bank/.test(n))return 'Cash & bank';
-  return 'Unmapped';
- }
- if(pl){
-  if(/revenue|contractual adjustment|sales return/.test(n))return 'Revenue';
-  if(/depreciation|amorti/.test(n))return 'Depreciation & amortisation';
-  if(/interest|finance cost/.test(n))return 'Interest expense';
-  if(/income tax|tax expense/.test(n))return 'Tax expense';
-  if(/supplies consumed|lab outsourcing|cost of (sales|goods)/.test(n))return 'Cost of sales';
-  if(/expense|payroll|compensation|salary|salaries|wages/.test(n))return 'Operating expenses';
-  return 'Unmapped';
- }
- return suggestGroup(row);
+ const kind=statementKind(statement);
+ return suggest(row.name,{category:kind?'':row.category,statement:kind,side:sideOf(row)});
 }
-export function periodDates(label,startMonth=4){
+export function periodDates(label,startMonth=1){
  const years=label.match(/\d{2,4}/g);if(!years)throw Error('Cannot identify the period year.');
  const expand=y=>Number(y)<100?2000+Number(y):Number(y);
  const endYear=expand(years.at(-1)),startYear=startMonth===1?endYear:endYear-1;
  const pad=n=>String(n).padStart(2,'0');
  return {start:`${startYear}-${pad(startMonth)}-01`,end:startMonth===1?`${endYear}-12-31`:`${endYear}-${pad(startMonth-1)}-${new Date(Date.UTC(endYear,startMonth-1,0)).getUTCDate()}`};
 }
-export function importDetected(grid,layout,{source,sheet,startMonth=4,overrides={},confirmed=false}={}){
+export function importDetected(grid,layout,{source,sheet,startMonth=1,overrides={},confirmed=false}={}){
+ // One account keeps one group across the periods, so its side is taken from all of them together.
+ const balances=new Map();
+ for(const pair of layout.periods)for(const r of mapRows(grid,{...layout,...pair}).rows)balances.set(r.sourceRow,(balances.get(r.sourceRow)||0)+r.debit-r.credit);
  return layout.periods.map(pair=>{
   const parsed=mapRows(grid,{...layout,...pair});
   if(parsed.errors.length)throw Error(`${pair.label}: `+parsed.errors.map(e=>`row ${e.row}: ${e.message}`).join('; '));
   const rows=parsed.rows.map(r=>{
-   const cells=grid[r.sourceRow-1],statement=String(cells[layout.statement]??''),supplied=String(cells[layout.group]??'');
-   const group=overrides[r.sourceRow]||Object.keys(groups).find(k=>k.toLowerCase()===supplied.toLowerCase())||suggestFromStatement(r,statement);
+   const cells=grid[r.sourceRow-1],balance=balances.get(r.sourceRow),statement=String(cells[layout.statement]??''),supplied=String(cells[layout.group]??'');
+   const group=overrides[r.sourceRow]||groupNamed(supplied)||suggestFromStatement({...r,debit:balance,credit:0},statement);
    return {...r,group,category:groups[group],code:String(cells[layout.code]??''),department:String(cells[layout.department]??''),statement};
   });
   return {label:pair.label,...periodDates(pair.label,startMonth),rows,confirmed:confirmed&&rows.every(r=>r.group!=='Unmapped'),source,sheet,sample:false,cfo:null,cfoSource:''};
